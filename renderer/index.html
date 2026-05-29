@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DraftDesk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" title="DraftDesk">
+      <svg class="logo" viewBox="0 0 64 64" aria-label="DD logo">
+        <circle cx="32" cy="32" r="29" fill="#2b2118" stroke="#2b2118" stroke-width="2"/>
+        <circle cx="32" cy="32" r="26" fill="none" stroke="#f1e8d0" stroke-width="1.2" stroke-dasharray="2 3"/>
+        <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle"
+              font-family="'Special Elite', 'Courier Prime', monospace"
+              font-size="22" font-weight="700" fill="#f1e8d0" letter-spacing="-1">DD</text>
+      </svg>
+      <div class="brand-text">
+        <div class="brand-name">DraftDesk</div>
+        <div class="brand-sub">a workflow drafting table</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="btn-add-var" title="New variable (N)">＋ variable</button>
+      <button id="btn-connect" title="Toggle connect mode (C)">↝ connect</button>
+      <button id="btn-fit" title="Fit to view (F)">⤢ fit</button>
+      <button id="btn-export" title="Export project to Markdown (⌘E)">⤓ export .md</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <span>Projects</span>
+        <button id="btn-new-project" title="New project">＋</button>
+      </div>
+      <ul id="project-list" class="project-list"></ul>
+      <div class="sidebar-foot">
+        <small>auto-saved · localStorage</small>
+      </div>
+    </aside>
+
+    <section class="board-wrap">
+      <div id="board" class="board">
+        <svg id="edges" class="edges" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b2118" />
+            </marker>
+          </defs>
+        </svg>
+        <div id="nodes" class="nodes"></div>
+        <div id="empty-hint" class="empty-hint">
+          <p>// new sheet //</p>
+          <p>press <kbd>＋ variable</kbd> or double-click the paper</p>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector" id="inspector">
+      <div class="inspector-empty" id="inspector-empty">
+        <h3>Inspector</h3>
+        <p>Select a project or a variable to edit.</p>
+      </div>
+
+      <div class="inspector-project" id="inspector-project" hidden>
+        <h3>Project</h3>
+        <label>Title<input id="proj-title" type="text" /></label>
+        <label>Description
+          <textarea id="proj-desc" rows="8" placeholder="What is this workflow? Inputs, outputs, sources…"></textarea>
+        </label>
+        <button class="danger" id="btn-delete-project">delete project</button>
+      </div>
+
+      <div class="inspector-var" id="inspector-var" hidden>
+        <h3>Variable</h3>
+        <label>Name<input id="var-name" type="text" /></label>
+        <label>Type
+          <select id="var-type">
+            <option value="input">input</option>
+            <option value="dataset">dataset</option>
+            <option value="transform">transform</option>
+            <option value="metric">metric</option>
+            <option value="output">output</option>
+            <option value="note">note</option>
+          </select>
+        </label>
+        <label>Description
+          <textarea id="var-desc" rows="10" placeholder="What is this variable? Where does it come from? Units? Caveats?"></textarea>
+        </label>
+        <button class="danger" id="btn-delete-var">delete variable</button>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

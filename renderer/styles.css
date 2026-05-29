@@ -123,7 +123,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .edges path { fill: none; stroke: var(--ink); stroke-width: 2; }
 .edges path.temp { stroke-dasharray: 6 4; opacity: 0.6; }
-.edges path.hit { pointer-events: stroke; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.edges path.hit { pointer-events: stroke; stroke: transparent; stroke-width: 18; cursor: pointer; }
+.edges g.edge:hover path.wire { stroke: var(--accent); }
+.edges g.edge .cut-btn { opacity: 0; pointer-events: none; transition: opacity 0.1s ease; }
+.edges g.edge:hover .cut-btn { opacity: 1; pointer-events: auto; cursor: pointer; }
+.edges g.edge .cut-btn circle { fill: var(--paper-2); stroke: var(--accent); stroke-width: 1.5; }
+.edges g.edge .cut-btn:hover circle { fill: var(--accent); }
+.edges g.edge .cut-btn text { fill: var(--accent); font-family: var(--type-head); font-size: 14px; user-select: none; }
+.edges g.edge .cut-btn:hover text { fill: var(--paper); }
 .nodes { position: absolute; inset: 0; }
 
 .node {
@@ -173,17 +180,29 @@ input:focus, textarea:focus, select:focus { border-color: var(--ink); }
 .node[data-type="output"]   { border-left: 6px solid #8a2b20; }
 .node[data-type="input"]    { border-left: 6px solid #4a4a4a; }
 .node[data-type="note"]     { border-left: 6px solid #c8a200; }
+.node[data-type="dataframe"]{
+  border-left: 6px solid #5a4a36;
+  background: #ead7a8;
+  min-height: 110px;
+}
+.node[data-type="dataframe"] .n-head { font-weight: 700; letter-spacing: 0.5px; }
+.node[data-type="dataframe"] .n-type::before { content: "▤ "; }
+
+.node .n-parent {
+  font-size: 10px; font-style: italic; color: var(--ink-soft);
+  margin-top: 6px; padding-top: 4px;
+  border-top: 1px dashed var(--ink-soft);
+}
 
 .empty-hint {
-  position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: var(--ink-soft); font-family: var(--type-head); pointer-events: none;
-  text-align: center;
+  position: absolute; bottom: 14px; left: 16px;
+  color: var(--ink-soft); font-family: var(--type-head);
+  font-size: 11px; font-style: italic; opacity: 0.55;
+  pointer-events: none;
 }
 .empty-hint kbd {
-  font-family: var(--type-body);
-  background: var(--paper-2); border: 1px solid var(--ink); padding: 1px 6px;
-  box-shadow: 1px 1px 0 var(--ink);
+  font-family: var(--type-body); font-style: normal;
+  background: var(--paper-2); border: 1px solid var(--ink-soft); padding: 0 4px;
 }
 
 /* connect mode */

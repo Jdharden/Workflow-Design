@@ -39,8 +39,8 @@ function newProject(title) {
   };
 }
 
-function mkVar({ name='variable', type='dataset', x=120, y=120, desc='' }) {
-  return { id: uid(), name, type, description: desc, x, y };
+function mkVar({ name='variable', type='dataset', x=120, y=120, desc='', parentId=null }) {
+  return { id: uid(), name, type, description: desc, x, y, parentId };
 }
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
@@ -81,6 +81,8 @@ const projTitle = $('#proj-title');
 const projDesc  = $('#proj-desc');
 const varName   = $('#var-name');
 const varType   = $('#var-type');
+const varParent = $('#var-parent');
+const varParentWrap = $('#var-parent-wrap');
 const varDesc   = $('#var-desc');
 
 let selection = { kind: 'project', id: null }; // 'project' | 'variable'
@@ -118,8 +120,7 @@ function renderProjects() {
 function renderBoard() {
   const p = currentProject();
   nodesEl.innerHTML = '';
-  // clear edges except <defs>
-  Array.from(edgesEl.querySelectorAll('path, g.edge')).forEach(n => n.remove());
+  clearEdges();
 
   if (!p || p.variables.length === 0) {
     emptyHint.hidden = false;
@@ -143,12 +144,16 @@ function renderBoard() {
     el.style.setProperty('--tilt', (hash(v.id) % 21 - 10) / 10 + 'deg');
     if (selection.kind === 'variable' && selection.id === v.id) el.classList.add('selected');
 
+    const parentName = v.parentId
+      ? (p.variables.find(x => x.id === v.parentId)?.name || '')
+      : '';
     el.innerHTML = `
       <div class="n-head">
         <span class="n-name">${escapeHTML(v.name)}</span>
         <span class="n-type">${escapeHTML(v.type)}</span>
       </div>
       <div class="n-desc">${escapeHTML(v.description || '')}</div>
+      ${parentName ? `<div class="n-parent">↳ ${escapeHTML(parentName)}</div>` : ''}
       <span class="port in"  title="incoming"></span>
       <span class="port out" title="drag to connect"></span>
     `;
@@ -176,27 +181,58 @@ function drawEdge(e) {
   const b = p.variables.find(v => v.id === e.to);
   if (!a || !b) return;
 
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', bezier(a.x + 200, a.y + 45, b.x, b.y + 45));
-  path.setAttribute('marker-end', 'url(#arrow)');
-  path.dataset.edgeId = e.id;
-  edgesEl.appendChild(path);
+  const x1 = a.x + 200, y1 = a.y + 45;
+  const x2 = b.x, y2 = b.y + 45;
+  const d = bezier(x1, y1, x2, y2);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
 
-  // wider invisible hit target for click-to-delete
-  const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  hit.setAttribute('d', path.getAttribute('d'));
+  const NS = 'http://www.w3.org/2000/svg';
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'edge');
+
+  const wire = document.createElementNS(NS, 'path');
+  wire.setAttribute('class', 'wire');
+  wire.setAttribute('d', d);
+  wire.setAttribute('marker-end', 'url(#arrow)');
+  g.appendChild(wire);
+
+  const hit = document.createElementNS(NS, 'path');
   hit.setAttribute('class', 'hit');
-  hit.addEventListener('click', () => {
+  hit.setAttribute('d', d);
+  const cut = () => {
     const proj = currentProject();
     proj.edges = proj.edges.filter(x => x.id !== e.id);
     save(); render(); toast('connection cut');
-  });
-  edgesEl.appendChild(hit);
+  };
+  hit.addEventListener('click', cut);
+  g.appendChild(hit);
+
+  // midpoint × button (visible on hover)
+  const cutG = document.createElementNS(NS, 'g');
+  cutG.setAttribute('class', 'cut-btn');
+  cutG.setAttribute('transform', `translate(${mx}, ${my})`);
+  const circle = document.createElementNS(NS, 'circle');
+  circle.setAttribute('r', '9');
+  cutG.appendChild(circle);
+  const cross = document.createElementNS(NS, 'text');
+  cross.setAttribute('text-anchor', 'middle');
+  cross.setAttribute('dominant-baseline', 'central');
+  cross.setAttribute('y', '1');
+  cross.textContent = '×';
+  cutG.appendChild(cross);
+  cutG.addEventListener('click', cut);
+  g.appendChild(cutG);
+
+  edgesEl.appendChild(g);
 }
 
 function bezier(x1, y1, x2, y2) {
   const dx = Math.max(40, Math.abs(x2 - x1) * 0.4);
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+}
+
+function clearEdges() {
+  Array.from(edgesEl.querySelectorAll('path, g.edge, g.cut-btn')).forEach(n => n.remove());
 }
 
 // ---------- inspector ----------
@@ -215,6 +251,19 @@ function renderInspector() {
       varName.value = v.name;
       varType.value = v.type;
       varDesc.value = v.description || '';
+      // populate "Belongs to" dropdown with available dataframes
+      varParent.innerHTML = '<option value="">— none —</option>';
+      p.variables
+        .filter(x => x.type === 'dataframe' && x.id !== v.id)
+        .forEach(df => {
+          const opt = document.createElement('option');
+          opt.value = df.id;
+          opt.textContent = df.name;
+          if (v.parentId === df.id) opt.selected = true;
+          varParent.appendChild(opt);
+        });
+      // dataframes themselves don't have parents in v1
+      varParentWrap.style.display = (v.type === 'dataframe') ? 'none' : '';
       return;
     }
   }
@@ -235,7 +284,15 @@ function selectVariable(id) {
 function startDrag(e, v, el) {
   const startX = e.clientX, startY = e.clientY;
   const origX = v.x, origY = v.y;
-  drag = { v, el, startX, startY, origX, origY };
+  // If v is a dataframe, snapshot original positions of its children too
+  let children = [];
+  if (v.type === 'dataframe') {
+    const p = currentProject();
+    children = p.variables
+      .filter(c => c.parentId === v.id)
+      .map(c => ({ v: c, origX: c.x, origY: c.y, el: document.querySelector(`.node[data-id="${c.id}"]`) }));
+  }
+  drag = { v, el, startX, startY, origX, origY, children };
   document.addEventListener('mousemove', onDrag);
   document.addEventListener('mouseup', endDrag);
   e.preventDefault();
@@ -248,14 +305,18 @@ function onDrag(e) {
   drag.v.y = Math.max(0, drag.origY + dy);
   drag.el.style.left = drag.v.x + 'px';
   drag.el.style.top  = drag.v.y + 'px';
-  // re-route edges touching this node
-  const p = currentProject();
-  Array.from(edgesEl.querySelectorAll('path')).forEach(path => {
-    if (path.tagName !== 'path') return;
+  // move children of a dataframe together
+  drag.children.forEach(c => {
+    c.v.x = Math.max(0, c.origX + dx);
+    c.v.y = Math.max(0, c.origY + dy);
+    if (c.el) {
+      c.el.style.left = c.v.x + 'px';
+      c.el.style.top  = c.v.y + 'px';
+    }
   });
-  // simpler: redraw all edges
-  Array.from(edgesEl.querySelectorAll('path, g.edge')).forEach(n => n.remove());
-  p.edges.forEach(drawEdge);
+  // redraw edges
+  clearEdges();
+  currentProject().edges.forEach(drawEdge);
 }
 function endDrag() {
   if (!drag) return;
@@ -306,6 +367,7 @@ function endConnect(e) {
 
 // ---------- toolbar / shortcuts ----------
 $('#btn-add-var').addEventListener('click', () => addVariable());
+$('#btn-add-frame').addEventListener('click', () => addVariable({ type: 'dataframe', name: 'new_dataframe' }));
 $('#btn-new-project').addEventListener('click', () => {
   const p = newProject('Untitled workflow');
   state.projects.push(p);
@@ -350,7 +412,8 @@ boardEl.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-  if (e.key === 'n') { addVariable(); e.preventDefault(); }
+  if (e.key === 'n' && !e.shiftKey) { addVariable(); e.preventDefault(); }
+  else if (e.key === 'N' && e.shiftKey) { addVariable({ type: 'dataframe', name: 'new_dataframe' }); e.preventDefault(); }
   else if (e.key === 'c') { $('#btn-connect').click(); }
   else if (e.key === 'f') { fitView(); }
   else if ((e.metaKey || e.ctrlKey) && e.key === 'e') { exportMarkdown(); e.preventDefault(); }
@@ -362,7 +425,20 @@ document.addEventListener('keydown', (e) => {
 function addVariable(opts = {}) {
   const p = currentProject();
   if (!p) return;
-  const v = mkVar({ name: 'new_variable', type: 'dataset', x: opts.x ?? 200 + Math.random()*200, y: opts.y ?? 200 + Math.random()*120 });
+  // If the user has a variable inside a dataframe selected, the new one inherits that parent
+  let inheritedParent = null;
+  if (selection.kind === 'variable') {
+    const sel = p.variables.find(x => x.id === selection.id);
+    if (sel && sel.type === 'dataframe') inheritedParent = sel.id;
+    else if (sel && sel.parentId) inheritedParent = sel.parentId;
+  }
+  const v = mkVar({
+    name: opts.name ?? 'new_variable',
+    type: opts.type ?? 'dataset',
+    x: opts.x ?? 200 + Math.random()*200,
+    y: opts.y ?? 200 + Math.random()*120,
+    parentId: opts.type === 'dataframe' ? null : inheritedParent,
+  });
   p.variables.push(v);
   selection = { kind: 'variable', id: v.id };
   save(); render();
@@ -372,6 +448,8 @@ function addVariable(opts = {}) {
 function deleteVariable(id) {
   const p = currentProject();
   if (!p) return;
+  // orphan children of a deleted dataframe
+  p.variables.forEach(v => { if (v.parentId === id) v.parentId = null; });
   p.variables = p.variables.filter(v => v.id !== id);
   p.edges = p.edges.filter(e => e.from !== id && e.to !== id);
   selection = { kind: 'project', id: p.id };
@@ -396,9 +474,15 @@ varName.addEventListener('input', () => {
 });
 varType.addEventListener('change', () => {
   const v = currentVariable(); if (!v) return;
-  v.type = varType.value; save();
-  const node = document.querySelector(`.node[data-id="${v.id}"]`);
-  if (node) { node.dataset.type = v.type; node.querySelector('.n-type').textContent = v.type; }
+  v.type = varType.value;
+  // when becoming a dataframe, clear its own parent (frames can't nest in v1)
+  if (v.type === 'dataframe') v.parentId = null;
+  save(); render();
+});
+varParent.addEventListener('change', () => {
+  const v = currentVariable(); if (!v) return;
+  v.parentId = varParent.value || null;
+  save(); render();
 });
 varDesc.addEventListener('input', () => {
   const v = currentVariable(); if (!v) return;
@@ -479,14 +563,35 @@ function projectToMarkdown(p) {
   if (p.variables.length) {
     lines.push('## Variables');
     lines.push('');
-    p.variables
-      .slice()
-      .sort((a,b) => a.y - b.y || a.x - b.x)
-      .forEach(v => {
-        lines.push(`### \`${v.name}\`  *(${v.type})*`);
+    const frames = p.variables.filter(v => v.type === 'dataframe')
+      .sort((a,b) => a.y - b.y || a.x - b.x);
+    const loose = p.variables.filter(v => v.type !== 'dataframe' && !v.parentId)
+      .sort((a,b) => a.y - b.y || a.x - b.x);
+
+    frames.forEach(df => {
+      lines.push(`### \`${df.name}\` *(dataframe)*`);
+      lines.push('');
+      if (df.description) { lines.push(df.description.trim()); lines.push(''); }
+      const kids = p.variables
+        .filter(v => v.parentId === df.id)
+        .sort((a,b) => a.y - b.y || a.x - b.x);
+      if (kids.length) {
+        kids.forEach(v => {
+          const desc = v.description ? ' — ' + v.description.trim().replace(/\s*\n+\s*/g, ' ') : '';
+          lines.push(`- **\`${v.name}\`** *(${v.type})*${desc}`);
+        });
+        lines.push('');
+      }
+    });
+
+    if (loose.length) {
+      if (frames.length) { lines.push('### (ungrouped)'); lines.push(''); }
+      loose.forEach(v => {
+        lines.push(`${frames.length ? '#### ' : '### '}\`${v.name}\` *(${v.type})*`);
         lines.push('');
         if (v.description) { lines.push(v.description.trim()); lines.push(''); }
       });
+    }
   }
   if (p.edges.length) {
     lines.push('## Workflow');

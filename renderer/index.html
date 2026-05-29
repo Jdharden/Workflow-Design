@@ -26,6 +26,7 @@
     </div>
     <div class="toolbar">
       <button id="btn-add-var" title="New variable (N)">＋ variable</button>
+      <button id="btn-add-frame" title="New dataframe (Shift+N)">＋ frame</button>
       <button id="btn-connect" title="Toggle connect mode (C)">↝ connect</button>
       <button id="btn-fit" title="Fit to view (F)">⤢ fit</button>
       <button id="btn-export" title="Export project to Markdown (⌘E)">⤓ export .md</button>
@@ -56,8 +57,7 @@
         </svg>
         <div id="nodes" class="nodes"></div>
         <div id="empty-hint" class="empty-hint">
-          <p>// new sheet //</p>
-          <p>press <kbd>＋ variable</kbd> or double-click the paper</p>
+          // new sheet — press <kbd>+ variable</kbd> or double-click anywhere
         </div>
       </div>
     </section>
@@ -82,12 +82,18 @@
         <label>Name<input id="var-name" type="text" /></label>
         <label>Type
           <select id="var-type">
+            <option value="dataframe">dataframe</option>
             <option value="input">input</option>
             <option value="dataset">dataset</option>
             <option value="transform">transform</option>
             <option value="metric">metric</option>
             <option value="output">output</option>
             <option value="note">note</option>
+          </select>
+        </label>
+        <label id="var-parent-wrap">Belongs to (dataframe)
+          <select id="var-parent">
+            <option value="">— none —</option>
           </select>
         </label>
         <label>Description
